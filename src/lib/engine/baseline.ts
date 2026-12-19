@@ -1,16 +1,21 @@
 import type { ModelPrice } from "@/lib/pricing/models";
 import type { WorkloadLine } from "@/lib/workload";
-
-const ONE_MILLION = 1_000_000;
+import { costForRequests } from "./cost";
 
 // Monthly cost of a workload line at plain list prices:
 // no caching, no batch, no discounts. This is the "what you pay today" number.
 export function monthlyListCost(line: WorkloadLine, model: ModelPrice): number {
-  const inputTokens = line.requestsPerMonth * line.avgInputTokens;
-  const outputTokens = line.requestsPerMonth * line.avgOutputTokens;
+  return costForRequests(line, model, line.requestsPerMonth, {
+    useCache: false,
+    useBatch: false,
+  });
+}
 
-  const inputCost = (inputTokens / ONE_MILLION) * model.inputPerM;
-  const outputCost = (outputTokens / ONE_MILLION) * model.outputPerM;
-
-  return inputCost + outputCost;
+// Monthly cost of the whole line on one model with caching and batch applied
+// wherever this line and model allow it. Used to rank model options fairly.
+export function monthlyOptimisedCost(line: WorkloadLine, model: ModelPrice): number {
+  return costForRequests(line, model, line.requestsPerMonth, {
+    useCache: true,
+    useBatch: true,
+  });
 }

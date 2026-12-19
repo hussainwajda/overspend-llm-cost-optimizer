@@ -68,7 +68,7 @@ The same numbers live in code at `src/lib/pricing/models.ts`.
 - **Cache write = input price** where the provider caches automatically and charges nothing extra to write (Google, Mistral, DeepSeek, Groq). Anthropic charges 1.25x input for a 5-minute cache write; OpenAI's GPT-6 models list a 1.25x write price for the 30-minute cache.
 - **Google cache storage fees are ignored.** Gemini also bills explicit-cache storage per hour; the engine assumes implicit caching, which has no storage fee.
 - **Gemini 3.8 Flash price changes on 2027-01-01** to $1.50 input / $7.50 output. The engine uses the current price.
-- **Claude Haiku 5.5** is priced for prompts up to 100,000 tokens. Longer prompts cost 5x; the engine does not model this yet.
+- **Claude Haiku 5.5** is priced for prompts up to 100,000 tokens. Longer prompts cost 5x ($0.50 input / $2.50 output); the engine applies this automatically.
 - **DeepSeek uses peak-hour prices.** Off-peak is 50% cheaper. Using peak prices means we never overstate savings from switching to DeepSeek.
 - **Groq Llama models are "Contact sales"** on Groq's models page, so the open-weight provider is covered with the publicly priced gpt-oss and Qwen models instead.
 - **Mistral batch + cache stacking is not documented**, so the engine assumes it does not stack.

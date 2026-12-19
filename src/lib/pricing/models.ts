@@ -21,6 +21,9 @@ export type ModelPrice = {
   sourceUrl: string;
   checkedOn: string; // YYYY-MM-DD
   note?: string;
+  // Some models charge more for very long prompts. Above `aboveTokens` input
+  // tokens per request, every price is multiplied by `priceMultiplier`.
+  longPrompt?: { aboveTokens: number; priceMultiplier: number };
 };
 
 const CHECKED_ON = "2026-12-19";
@@ -149,7 +152,8 @@ export const MODELS: ModelPrice[] = [
     batchStacksWithCache: true,
     sourceUrl: ANTHROPIC_URL,
     checkedOn: CHECKED_ON,
-    note: "Price for prompts up to 100,000 tokens. Longer prompts cost 5x.",
+    // Prompts over 100,000 tokens: $0.50 input / $2.50 output (5x).
+    longPrompt: { aboveTokens: 100_000, priceMultiplier: 5 },
   },
 
   // ---------- Google Gemini ----------
