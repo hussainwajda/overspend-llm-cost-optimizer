@@ -21,12 +21,24 @@ describe("findCheaperModels", () => {
     expect(ids).not.toContain("claude-fable-5-2");
   });
 
-  it("returns options sorted cheapest first, all cheaper than today", () => {
-    const options = findCheaperModels(makeLine({ modelId: "claude-fable-5-2", quality: "cheapest" }));
+  it("returns options sorted by real cost (after caching and batch), all cheaper than today", () => {
+    const options = findCheaperModels(
+      makeLine({ modelId: "claude-fable-5-2", quality: "cheapest", avgInputTokens: 4_000, cachedPrefixShare: 0.6 }),
+    );
     for (let i = 1; i < options.length; i++) {
-      expect(options[i].monthlyCost).toBeGreaterThanOrEqual(options[i - 1].monthlyCost);
+      expect(options[i].optimisedCost).toBeGreaterThanOrEqual(options[i - 1].optimisedCost);
     }
     expect(options.every((option) => option.monthlySavings > 0)).toBe(true);
+  });
+
+  it("ranks a model without caching below a pricier one that can cache a long prompt", () => {
+    // Qwen3.8 27B ($0.80 / $4) has no prompt caching. With a 90% repeated
+    // 20,000-token prefix, Gemini 3.8 Flash ($0.75 / $3.75 + caching) is far cheaper overall.
+    const options = findCheaperModels(
+      makeLine({ modelId: "claude-sonnet-5-5", quality: "cheapest", avgInputTokens: 20_000, cachedPrefixShare: 0.9 }),
+    );
+    const ids = options.map((option) => option.model.id);
+    expect(ids.indexOf("gemini-3.8-flash")).toBeLessThan(ids.indexOf("qwen/qwen3.8-27b"));
   });
 
   it("returns nothing for an unknown model id", () => {
