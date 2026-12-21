@@ -1,8 +1,11 @@
-# LLM Cost Optimizer (working name)
+# Overspend
 
-A free web app that shows teams what their LLM API workload costs today, which cheaper models would do the same job, and how much they could save each month.
+**Find out how much you're overpaying for LLM APIs.**
 
-> Work in progress. Full README (screenshots, demo video, decisions) comes at the end of the week.
+Overspend is a free tool for engineers and founders whose LLM bill keeps growing. Describe your workload and it shows which cheaper models would do the same job, which pricing levers (caching, batch, routing) you're missing, and what it all adds up to over a year.
+
+> Built for the Credex Web Development Intern assignment (Round 1). Meterline is the fictional company from the brief.
+> Work in progress: screenshots, demo video, live URL and the Decisions section come at the end of the week.
 
 ## Quick start
 
@@ -22,3 +25,12 @@ npm run dev                  # http://localhost:3000
 | `npm run typecheck` | TypeScript check, no output files |
 | `npm test` | Run all tests once (Vitest) |
 | `npm run test:watch` | Re-run tests on every save |
+
+## Docs
+
+| File | What's in it |
+|---|---|
+| [COST_ENGINE.md](COST_ENGINE.md) | Lever order, formulas, assumptions and a worked example |
+| [PRICING_SOURCES.md](PRICING_SOURCES.md) | Every price, its official source and the date it was checked |
+| [MODEL_TIERS.md](MODEL_TIERS.md) | Quality tiers per task type, with sources and judgment calls |
+| [TESTS.md](TESTS.md) | Every automated test and how to run it |

@@ -7,7 +7,7 @@ import "./globals.css";
 // and nothing is downloaded from Google at build time.
 
 export const metadata: Metadata = {
-  title: "LLM Cost Optimizer",
+  title: "Overspend: find out how much you're overpaying for LLM APIs",
   description:
     "See what your LLM API workload costs today, which cheaper models would do the job, and how much you could save.",
 };
