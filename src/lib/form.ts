@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { getModelsByProvider } from "@/lib/pricing/models";
 import {
   PROVIDERS,
   QUALITY_REQUIREMENTS,
@@ -8,6 +7,9 @@ import {
   type QualityRequirement,
   type TaskType,
 } from "@/lib/types";
+import { INFERABLE_FIELDS, type InferableField } from "@/lib/intake/fields";
+import type { IntakeWorkload } from "@/lib/intake/parse";
+import { getModel, getModelsByProvider } from "@/lib/pricing/models";
 import { workloadLineSchema, type WorkloadLine } from "@/lib/workload";
 
 // What the form holds while the user is typing. Numbers are kept as text so
@@ -15,6 +17,7 @@ import { workloadLineSchema, type WorkloadLine } from "@/lib/workload";
 // are converted and checked only when the user submits.
 export type FormLine = {
   id: string;
+  label: string; // optional name, e.g. "Support bot"
   provider: Provider;
   modelId: string;
   requestsPerMonth: string;
@@ -24,6 +27,8 @@ export type FormLine = {
   quality: QualityRequirement;
   cachedPrefixPercent: string; // 0 to 100
   batchablePercent: string; // 0 to 100
+  // Fields the AI helper guessed. Shown as "AI guess" until the user edits them.
+  inferred: InferableField[];
 };
 
 export type FieldErrors = Partial<Record<keyof FormLine, string>>;
@@ -33,6 +38,7 @@ export const storedFormLinesSchema = z
   .array(
     z.object({
       id: z.string(),
+      label: z.string().default(""), // added on Day 3; older saved data has no label
       provider: z.enum(PROVIDERS),
       modelId: z.string(),
       requestsPerMonth: z.string(),
@@ -42,6 +48,7 @@ export const storedFormLinesSchema = z
       quality: z.enum(QUALITY_REQUIREMENTS),
       cachedPrefixPercent: z.string(),
       batchablePercent: z.string(),
+      inferred: z.array(z.enum(INFERABLE_FIELDS)).default([]),
     }),
   )
   .min(1)
@@ -54,6 +61,7 @@ export function defaultModelFor(provider: Provider): string {
 export function newFormLine(id: string): FormLine {
   return {
     id,
+    label: "",
     provider: "openai",
     modelId: defaultModelFor("openai"),
     requestsPerMonth: "50,000",
@@ -63,6 +71,28 @@ export function newFormLine(id: string): FormLine {
     quality: "good-enough",
     cachedPrefixPercent: "50",
     batchablePercent: "0",
+    inferred: [],
+  };
+}
+
+const thousands = new Intl.NumberFormat("en-US");
+
+// Turns a workload read by the AI helper into a form line the user can review.
+export function formLineFromIntake(workload: IntakeWorkload): FormLine {
+  const { line, inferred } = workload;
+  return {
+    id: line.id,
+    label: line.label ?? "",
+    provider: getModel(line.modelId)?.provider ?? "openai",
+    modelId: line.modelId,
+    requestsPerMonth: thousands.format(line.requestsPerMonth),
+    avgInputTokens: thousands.format(line.avgInputTokens),
+    avgOutputTokens: thousands.format(line.avgOutputTokens),
+    taskType: line.taskType,
+    quality: line.quality,
+    cachedPrefixPercent: String(Math.round(line.cachedPrefixShare * 100)),
+    batchablePercent: String(Math.round(line.batchableShare * 100)),
+    inferred,
   };
 }
 
@@ -74,6 +104,7 @@ export function parseNumber(text: string): number {
 
 // Friendly message per field, shown when that field fails validation.
 const MESSAGES: Partial<Record<keyof FormLine, string>> = {
+  label: "Keep the name under 60 characters.",
   modelId: "Pick a model from the list.",
   requestsPerMonth: "Enter a whole number of requests, at least 1.",
   avgInputTokens: "Enter a whole number of tokens, between 1 and 2,000,000.",
@@ -96,6 +127,7 @@ export type ParseResult =
 export function parseFormLine(form: FormLine): ParseResult {
   const candidate = {
     id: form.id,
+    label: form.label.trim() || undefined,
     modelId: form.modelId,
     requestsPerMonth: parseNumber(form.requestsPerMonth),
     avgInputTokens: parseNumber(form.avgInputTokens),

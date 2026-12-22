@@ -1,21 +1,47 @@
 import type { ReactNode } from "react";
 
-// Small form building blocks. Each one wires its label, hint and error
-// message to the input with ids, so screen readers announce all three.
+// Small form building blocks. Each one wires its label, hint, "AI guess" note
+// and error message to the input with ids, so screen readers announce them all.
 
 type BaseProps = {
   id: string;
   label: string;
   hint?: string;
   error?: string;
+  guessed?: boolean; // the AI helper assumed this value
 };
 
-function describedBy(id: string, hint?: string, error?: string): string | undefined {
-  const ids = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean);
+const GUESS_NOTE = "AI guess: check this value.";
+
+function describedBy({ id, hint, error, guessed }: BaseProps): string | undefined {
+  const ids = [
+    guessed ? `${id}-guess` : null,
+    hint ? `${id}-hint` : null,
+    error ? `${id}-error` : null,
+  ].filter(Boolean);
   return ids.length ? ids.join(" ") : undefined;
 }
 
-function HintAndError({ id, hint, error }: { id: string; hint?: string; error?: string }) {
+function Label({ id, label, guessed }: BaseProps) {
+  return (
+    <div className="flex items-start justify-between gap-2">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      {guessed && (
+        <span
+          id={`${id}-guess`}
+          className="shrink-0 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100"
+        >
+          <span aria-hidden="true">AI guess</span>
+          <span className="sr-only">{GUESS_NOTE}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function HintAndError({ id, hint, error }: BaseProps) {
   return (
     <>
       {hint && (
@@ -36,26 +62,26 @@ const inputClasses =
   "w-full rounded-md border bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm " +
   "focus:outline-none focus:ring-2 focus:ring-emerald-600 dark:bg-neutral-900 dark:text-neutral-100 ";
 
-function borderFor(error?: string): string {
-  return error
-    ? "border-red-600 dark:border-red-500"
-    : "border-neutral-300 dark:border-neutral-700";
+function borderFor({ error, guessed }: BaseProps): string {
+  if (error) return "border-red-600 dark:border-red-500";
+  if (guessed) return "border-amber-500 dark:border-amber-500";
+  return "border-neutral-300 dark:border-neutral-700";
 }
 
-type TextFieldProps = BaseProps & {
+type InputProps = BaseProps & {
   value: string;
   onChange: (value: string) => void;
-  suffix?: string; // e.g. "%"
 };
+
+type NumberFieldProps = InputProps & { suffix?: string }; // e.g. "%"
 
 // A text box for numbers. We use type="text" with a numeric keyboard so
 // people can type "40,000"; the value is checked when the form is submitted.
-export function NumberField({ id, label, hint, error, value, onChange, suffix }: TextFieldProps) {
+export function NumberField(props: NumberFieldProps) {
+  const { id, error, value, onChange, suffix } = props;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
+      <Label {...props} />
       <div className="relative">
         <input
           id={id}
@@ -65,8 +91,8 @@ export function NumberField({ id, label, hint, error, value, onChange, suffix }:
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(id, hint, error)}
-          className={inputClasses + borderFor(error) + (suffix ? " pr-8" : "")}
+          aria-describedby={describedBy(props)}
+          className={inputClasses + borderFor(props) + (suffix ? " pr-8" : "")}
         />
         {suffix && (
           <span
@@ -77,34 +103,50 @@ export function NumberField({ id, label, hint, error, value, onChange, suffix }:
           </span>
         )}
       </div>
-      <HintAndError id={id} hint={hint} error={error} />
+      <HintAndError {...props} />
     </div>
   );
 }
 
-type SelectFieldProps = BaseProps & {
-  value: string;
-  onChange: (value: string) => void;
-  children: ReactNode; // <option> elements
-};
-
-export function SelectField({ id, label, hint, error, value, onChange, children }: SelectFieldProps) {
+// A plain text box, e.g. the workload's name.
+export function TextField(props: InputProps & { placeholder?: string; maxLength?: number }) {
+  const { id, error, value, onChange, placeholder, maxLength } = props;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
+      <Label {...props} />
+      <input
+        id={id}
+        type="text"
+        autoComplete="off"
+        value={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(props)}
+        className={inputClasses + borderFor(props)}
+      />
+      <HintAndError {...props} />
+    </div>
+  );
+}
+
+export function SelectField(props: InputProps & { children: ReactNode }) {
+  const { id, error, value, onChange, children } = props;
+  return (
+    <div className="flex flex-col gap-1">
+      <Label {...props} />
       <select
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, hint, error)}
-        className={inputClasses + borderFor(error)}
+        aria-describedby={describedBy(props)}
+        className={inputClasses + borderFor(props)}
       >
         {children}
       </select>
-      <HintAndError id={id} hint={hint} error={error} />
+      <HintAndError {...props} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { newFormLine, parseFormLine, parseNumber, storedFormLinesSchema } from "./form";
+import { makeLine } from "@/lib/test-helpers";
+import { formLineFromIntake, newFormLine, parseFormLine, parseNumber, storedFormLinesSchema } from "./form";
 
 describe("parseNumber", () => {
   it("accepts thousands separators and spaces", () => {
@@ -35,7 +36,30 @@ describe("parseFormLine", () => {
   });
 });
 
+describe("formLineFromIntake", () => {
+  it("shows AI-read values in the form and survives a round trip back to the same line", () => {
+    const line = makeLine({ label: "Support bot", requestsPerMonth: 40000, cachedPrefixShare: 0.7 });
+    const form = formLineFromIntake({ line, inferred: ["quality"] });
+    expect(form.requestsPerMonth).toBe("40,000");
+    expect(form.cachedPrefixPercent).toBe("70");
+    expect(form.provider).toBe("anthropic"); // derived from the model
+    expect(form.inferred).toEqual(["quality"]);
+
+    const back = parseFormLine(form);
+    expect(back.ok && back.line).toEqual(line);
+  });
+});
+
 describe("storedFormLinesSchema", () => {
+  it("still loads lines saved before names and AI guesses existed", () => {
+    const oldLine: Record<string, unknown> = { ...newFormLine("x") };
+    delete oldLine.label;
+    delete oldLine.inferred;
+    const parsed = storedFormLinesSchema.safeParse([oldLine]);
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data[0]).toMatchObject({ label: "", inferred: [] });
+  });
+
   it("rejects saved data that doesn't match the current form shape", () => {
     expect(storedFormLinesSchema.safeParse([newFormLine("x")]).success).toBe(true);
     expect(storedFormLinesSchema.safeParse([{ id: "x", model: "old-field" }]).success).toBe(false);
