@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { COMMITMENT_DISCOUNT, ROUTING_SHARE } from "@/lib/engine/assumptions";
 import type { Report } from "@/lib/engine/optimize";
 import { formatPercent, formatUSD } from "@/lib/format";
@@ -7,39 +7,47 @@ import { WorkloadResult } from "./WorkloadResult";
 
 type Props = {
   report: Report;
-  headingRef: RefObject<HTMLHeadingElement | null>;
+  // "owner" on the calculator page ("you could save"), "shared" on a public
+  // share link ("this setup could save").
+  audience?: "owner" | "shared";
+  headingRef?: RefObject<HTMLHeadingElement | null>;
+  actions?: ReactNode; // e.g. save and share, shown under the headline numbers
 };
 
 // The results page: one big number first, then where it comes from,
 // then the detail per workload, then how we got there.
-export function ResultsView({ report, headingRef }: Props) {
+export function ResultsView({ report, audience = "owner", headingRef, actions }: Props) {
   const savingShare = report.currentMonthly > 0 ? report.monthlySavings / report.currentMonthly : 0;
   const isLow = report.category === "low";
+  const shared = audience === "shared";
 
   return (
     <section aria-labelledby="results-heading" className="flex flex-col gap-10">
       <header className="flex flex-col gap-3">
         <h2 id="results-heading" ref={headingRef} tabIndex={-1} className="text-sm font-semibold uppercase tracking-wide text-emerald-700 focus:outline-none dark:text-emerald-400">
-          Your results
+          {shared ? "Shared report" : "Your results"}
         </h2>
         {isLow ? (
-          <p className="text-3xl font-semibold tracking-tight sm:text-4xl">You&apos;re already spending well.</p>
+          <p className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            {shared ? "This setup is already spending well." : "You're already spending well."}
+          </p>
         ) : (
           <p className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            You could save <span className="text-emerald-700 dark:text-emerald-400">{formatUSD(report.annualSavings)}</span> a year.
+            {shared ? "This setup could save " : "You could save "}
+            <span className="text-emerald-700 dark:text-emerald-400">{formatUSD(report.annualSavings)}</span> a year.
           </p>
         )}
         <p className="text-lg text-neutral-700 dark:text-neutral-300">
           {!isLow
-            ? `That's ${formatUSD(report.monthlySavings)} a month, ${formatPercent(savingShare)} of what you spend today, at the same quality you asked for.`
+            ? `That's ${formatUSD(report.monthlySavings)} a month, ${formatPercent(savingShare)} of today's bill, at the same quality ${shared ? "the team" : "you"} asked for.`
             : report.monthlySavings < 0.01
-              ? "We didn't find any savings: you're already on the cheapest models that meet the quality you need."
-              : `We found ${formatUSD(report.monthlySavings)} a month in possible savings (${formatPercent(savingShare)} of your bill). That's probably not worth a migration.`}
+              ? `We didn't find any savings: ${shared ? "it's" : "you're"} already on the cheapest models that meet the quality needed.`
+              : `We found ${formatUSD(report.monthlySavings)} a month in possible savings (${formatPercent(savingShare)} of the bill). That's probably not worth a migration.`}
         </p>
       </header>
 
       <dl className="grid grid-cols-1 divide-y divide-neutral-200 rounded-lg border border-neutral-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-neutral-800 dark:border-neutral-800">
-        <Stat label="You spend today" value={formatUSD(report.currentMonthly)} />
+        <Stat label={shared ? "Spend today" : "You spend today"} value={formatUSD(report.currentMonthly)} />
         <Stat label="Optimised spend" value={formatUSD(report.optimisedMonthly)} />
         <Stat label="Monthly saving" value={formatUSD(report.monthlySavings)} accent />
       </dl>
@@ -51,8 +59,13 @@ export function ResultsView({ report, headingRef }: Props) {
           </h3>
           <p className="text-neutral-200 dark:text-neutral-700">
             Meterline&apos;s gateway routes every request to the cheapest model that can handle it, so you get
-            these savings without rewriting your app. Committed capacity takes another{" "}
-            {formatPercent(COMMITMENT_DISCOUNT)} off: about {formatUSD(report.commitmentMonthlySavings)} a month on top.
+            these savings without rewriting your app. Committed capacity then takes another{" "}
+            {formatPercent(COMMITMENT_DISCOUNT)} off{" "}
+            {/* A tiny dollar figure next to a big saving undersells it, so we only show it when it matters. */}
+            {report.commitmentMonthlySavings >= 100
+              ? `: about ${formatUSD(report.commitmentMonthlySavings)} a month on top.`
+              : "whatever you still spend."}
+            {!shared && " Ask for a free call in the form below."}
           </p>
         </aside>
       )}
@@ -66,6 +79,8 @@ export function ResultsView({ report, headingRef }: Props) {
           </p>
         </aside>
       )}
+
+      {actions}
 
       <LeverBreakdown report={report} />
 
