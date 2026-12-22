@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { clientIp, hashIp } from "@/lib/abuse/ip";
+import { readJsonBody } from "@/lib/abuse/body";
+import { requestIpHash } from "@/lib/abuse/ip";
 import { getSupabaseAdmin } from "@/lib/db/supabase";
 import { createIntakeStore } from "@/lib/db/intakeStore";
 import { getIntakeEnv, isIntakeEnabled } from "@/lib/env";
@@ -37,10 +38,11 @@ export async function POST(request: Request) {
     return reply({ ok: false, reason: "disabled" });
   }
 
-  const body = bodySchema.safeParse(await request.json().catch(() => null));
+  // 2,000 characters of text is well under 10 KB; anything bigger is refused unread.
+  const body = bodySchema.safeParse(await readJsonBody(request, 10_000));
   if (!body.success) return reply({ ok: false, reason: "invalid_input" });
 
-  const ipHash = hashIp(clientIp(request.headers), env.IP_HASH_SALT);
+  const ipHash = requestIpHash(request, env.IP_HASH_SALT);
 
   let store;
   try {

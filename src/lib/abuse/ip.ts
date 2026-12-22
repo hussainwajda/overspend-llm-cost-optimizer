@@ -13,3 +13,8 @@ export function clientIp(headers: Headers): string {
 export function hashIp(ip: string, salt: string): string {
   return createHash("sha256").update(`${salt}:${ip}`).digest("hex");
 }
+
+// Shortcut used by every API route: the salted hash of this request's IP.
+export function requestIpHash(request: Request, salt: string): string {
+  return hashIp(clientIp(request.headers), salt);
+}
