@@ -17,6 +17,15 @@ export const MIN_CACHEABLE_PREFIX_TOKENS = 1024;
 // calls to a cheaper model; 30% is far below that on purpose.
 export const ROUTING_SHARE = 0.3;
 
+// Setting up a router is real engineering work, so we only suggest routing
+// when it cuts the line's cost by at least 10%. Small wins aren't worth it.
+export const ROUTING_MIN_SAVING = 0.1;
+
+// Switching provider costs engineering time (new API key, billing, prompt
+// re-testing). If a model from the user's current provider is within 10% of
+// the cheapest option, we recommend that one instead.
+export const PROVIDER_SWITCH_THRESHOLD = 0.1;
+
 // Meterline's committed-capacity discount, applied to the optimised bill.
 // The brief tells us to assume a flat 20% off list price.
 export const COMMITMENT_DISCOUNT = 0.2;

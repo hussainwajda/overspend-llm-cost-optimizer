@@ -59,6 +59,32 @@ describe("recommendDowngrade", () => {
     expect(pick?.monthlySavings).toBeCloseTo(137.45, 6);
   });
 
+  it("stays with the current provider when its option is within 10% of the cheapest", () => {
+    // Nightly ticket tagging on GPT-6.3 Astra: Mistral 5 Nano is cheapest ($176/mo),
+    // but OpenAI's own GPT-6 Luna is $180/mo, within 10%, so we don't make them switch provider.
+    const line = makeLine({
+      modelId: "gpt-6.3-astra",
+      requestsPerMonth: 6_000_000,
+      avgInputTokens: 500,
+      avgOutputTokens: 20,
+      taskType: "classification",
+      quality: "good-enough",
+      cachedPrefixShare: 0.3,
+      batchableShare: 1,
+    });
+    expect(findCheaperModels(line)[0].model.id).toBe("mistral-5-nano");
+    expect(recommendDowngrade(line)?.model.id).toBe("gpt-6-luna");
+  });
+
+  it("does recommend switching provider when the saving is bigger than 10%", () => {
+    // Same Opus 5.5 classification example as above: Claude Haiku 5.5 ($3.50) is
+    // 37% more than Mistral 5 Nano ($2.55), so switching provider is worth it.
+    const pick = recommendDowngrade(
+      makeLine({ modelId: "claude-opus-5-5", taskType: "classification", quality: "good-enough" }),
+    );
+    expect(pick?.model.id).toBe("mistral-5-nano");
+  });
+
   it("does not downgrade agentic work to a weaker model to save money", () => {
     // Agentic is a hard task: only frontier models count as "good enough".
     // No frontier model is cheaper than Claude Sonnet 5.5 ($2 / $10).

@@ -47,8 +47,9 @@ Caching only applies if the model supports it and the prefix is at least 1,024 t
 ## Choosing models
 
 - **Downgrade candidates** must meet the quality requirement (see `MODEL_TIERS.md`) and be cheaper at list price. They are ranked by their cost *after* caching and batch, so a model with no prompt caching doesn't win on list price alone when the user has a long repeated prompt. We only switch if the best candidate beats the current model after caching and batch too.
-- **Routing targets** must meet a requirement one level lower than the line's (frontier → good enough, good enough → cheapest that works), because only the easy requests move. A target is only used if it lowers the final cost.
-- **Ties** (e.g. Claude Sonnet 5.5 and GPT-6.2 Sol have identical prices) go to the current model, then the same provider. Switching provider means a new API key, new billing and re-testing prompts.
+- **Routing targets** must meet a requirement one level lower than the line's (frontier → good enough, good enough → cheapest that works), because only the easy requests move. Routing is only suggested if it cuts the line's final cost by at least 10%: a router is real work, and a few dollars don't pay for it.
+- **Staying with your provider.** If a model from the user's current provider costs within 10% of the cheapest option, we recommend it instead. Example: nightly ticket tagging on GPT-6.3 Astra. Mistral 5 Nano is cheapest at $176/month, but OpenAI's own GPT-6 Luna is $180/month. Saving $4 isn't worth a new API key, new billing and re-testing every prompt. Both still appear in the comparison table.
+- **Ties** (e.g. Claude Sonnet 5.5 and GPT-6.2 Sol have identical prices) go to the current model, then the same provider.
 
 ## Assumptions
 
@@ -57,6 +58,8 @@ Caching only applies if the model supports it and the prefix is at least 1,024 t
 | Cache hit rate | 90% of prefix tokens read, 10% written | Judgment. With steady traffic a prefix is written once per cache lifetime (5 min to 1 h) and read many times; 90% is cautious. |
 | Minimum cacheable prefix | 1,024 tokens for every model | [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching): 1,024 is a strict minimum for GPT-5.6 and later. [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): current models cache from 512. We use the stricter number for everyone, so caching savings are never overstated. |
 | Routing share | 30% of requests | [RouteLLM (LMSYS)](https://lmsys.org/blog/2024-07-01-routellm/) kept 95% of GPT-4's quality while sending only 26% of calls to GPT-4, i.e. 74% went to the cheaper model. 30% is far below that, because we can't see the user's actual prompts and a real router needs tuning. |
+| Minimum routing saving | 10% of the line's cost | Judgment. Building and tuning a router takes engineering time. |
+| Provider-switch threshold | 10% | Judgment. Switching provider costs engineering time; below a 10% difference we keep the user on their provider. |
 | Meterline discount | 20% off the optimised bill | Given in the brief. |
 | "High savings" | over $1,000/month | Given in the brief. Meterline is shown prominently. |
 | "Low savings" | under $50/month, or under 10% of the bill | $50 is from the brief. The 10% rule is judgment: a 5% saving on a big bill is rarely worth a migration. |

@@ -3,6 +3,7 @@ import { getTier, meetsRequirement } from "@/lib/tiers/tiers";
 import type { Tier } from "@/lib/types";
 import type { WorkloadLine } from "@/lib/workload";
 import { canCache, priceMultiplier } from "./cost";
+import { PROVIDER_SWITCH_THRESHOLD } from "./assumptions";
 import { monthlyListCost, monthlyOptimisedCost } from "./baseline";
 
 export type ModelOption = {
@@ -62,15 +63,24 @@ export function findCheaperModels(line: WorkloadLine): ModelOption[] {
 // The model to move the whole line to, or null to stay put.
 // We only switch when the new model is cheaper after caching and batch too;
 // otherwise the user is already on the best option for their requirement.
+// If a model from the same provider is within 10% of the cheapest, we pick it:
+// a few dollars isn't worth a new API key and re-testing every prompt.
 export function recommendDowngrade(line: WorkloadLine): ModelOption | null {
   const current = getModel(line.modelId);
   if (!current) return null;
 
-  const best = findCheaperModels(line)[0];
-  if (!best) return null;
+  const options = findCheaperModels(line);
+  const cheapest = options[0];
+  if (!cheapest) return null;
+
+  const sameProvider = options.find((option) => option.model.provider === current.provider);
+  const pick =
+    sameProvider && sameProvider.optimisedCost <= cheapest.optimisedCost * (1 + PROVIDER_SWITCH_THRESHOLD)
+      ? sameProvider
+      : cheapest;
 
   const currentOptimised = monthlyOptimisedCost(line, current);
-  return best.optimisedCost < currentOptimised ? best : null;
+  return pick.optimisedCost < currentOptimised ? pick : null;
 }
 
 // Short, honest notes about what switching from the current model to `model`

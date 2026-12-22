@@ -74,6 +74,16 @@ describe("optimiseLine", () => {
     expect(routing).toBeCloseTo(expected, 6);
   });
 
+  it("doesn't suggest routing for a small saving (under 10% of the line)", () => {
+    // Ticket tagging stays on OpenAI's GPT-6 Luna; routing 30% to Mistral 5 Nano
+    // would save under $3 a month, not worth building a router for.
+    const result = optimiseLine(
+      makeLine({ modelId: "gpt-6.3-astra", requestsPerMonth: 6_000_000, avgInputTokens: 500, avgOutputTokens: 20, taskType: "classification", quality: "good-enough", cachedPrefixShare: 0.3, batchableShare: 1 }),
+    );
+    expect(result.recommendedModel.id).toBe("gpt-6-luna");
+    expect(result.routedModel).toBeNull();
+  });
+
   it("prefers a same-provider model when two options cost the same", () => {
     // Claude Sonnet 5.5 and GPT-6.2 Sol have identical prices; moving off
     // Claude Opus 5.5 should keep the user on Anthropic.

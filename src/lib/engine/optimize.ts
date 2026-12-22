@@ -7,6 +7,7 @@ import {
   HIGH_SAVINGS_THRESHOLD,
   LOW_SAVINGS_PERCENT,
   LOW_SAVINGS_THRESHOLD,
+  ROUTING_MIN_SAVING,
   ROUTING_SHARE,
 } from "./assumptions";
 import { monthlyListCost } from "./baseline";
@@ -66,9 +67,10 @@ function routingRequirement(quality: QualityRequirement): QualityRequirement {
   return quality === "frontier" ? "good-enough" : "cheapest";
 }
 
-// The cheaper model to route easy requests to, or null if routing wouldn't help.
+// The cheaper model to route easy requests to, or null if routing isn't worth it.
 // Judged on the final cost (with caching and batch), so routing to a model
-// without prompt caching is rejected when it would cost more overall.
+// without prompt caching is rejected when it would cost more overall, and it
+// must cut the line's cost by at least ROUTING_MIN_SAVING (10%).
 export function findRoutingTarget(line: WorkloadLine, primary: ModelPrice): ModelPrice | null {
   const requirement = routingRequirement(line.quality);
   const primaryListCost = monthlyListCost(line, primary);
@@ -98,7 +100,9 @@ export function findRoutingTarget(line: WorkloadLine, primary: ModelPrice): Mode
       bestCost = cost;
     }
   }
-  return best;
+
+  const saving = costWithoutRouting - bestCost;
+  return saving >= costWithoutRouting * ROUTING_MIN_SAVING ? best : null;
 }
 
 export type LeverSaving = { lever: Lever; monthlySavings: number };
