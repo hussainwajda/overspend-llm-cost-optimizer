@@ -12,6 +12,7 @@ import {
 import type { WorkloadLine } from "@/lib/workload";
 import { IntakeBox } from "./IntakeBox";
 import { ResultsView } from "@/components/results/ResultsView";
+import { SaveAndShare } from "@/components/results/SaveAndShare";
 import { MAX_LINES, WorkloadForm } from "./WorkloadForm";
 
 // Bump the version if FormLine ever changes shape, so old saved data is ignored.
@@ -45,7 +46,10 @@ function loadSavedLines(): FormLine[] {
 export default function Estimator() {
   const [lines, setLines] = useState<FormLine[]>(loadSavedLines);
   const [errors, setErrors] = useState<Record<string, FieldErrors>>({});
-  const [report, setReport] = useState<Report | null>(null);
+  // The last calculation: the report, the exact lines it was built from (what
+  // gets saved for a share link), and a counter that resets the save panel.
+  const [result, setResult] = useState<{ report: Report; lines: WorkloadLine[]; run: number } | null>(null);
+  const report = result?.report ?? null;
   const resultsHeading = useRef<HTMLHeadingElement>(null);
 
   // Save the form on every change so it survives a page reload.
@@ -67,7 +71,7 @@ export default function Estimator() {
   function fillFromIntake(filled: FormLine[]) {
     setLines(filled.slice(0, MAX_LINES));
     setErrors({});
-    setReport(null);
+    setResult(null);
   }
 
   function changeLine(updated: FormLine) {
@@ -99,10 +103,10 @@ export default function Estimator() {
 
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
-      setReport(null);
+      setResult(null);
       return;
     }
-    setReport(buildReport(valid));
+    setResult({ report: buildReport(valid), lines: valid, run: (result?.run ?? 0) + 1 });
   }
 
   return (
@@ -116,7 +120,13 @@ export default function Estimator() {
         onRemoveLine={removeLine}
         onSubmit={calculate}
       />
-      {report && <ResultsView headingRef={resultsHeading} report={report} />}
+      {result && (
+        <ResultsView
+          headingRef={resultsHeading}
+          report={result.report}
+          actions={<SaveAndShare key={result.run} lines={result.lines} report={result.report} />}
+        />
+      )}
     </div>
   );
 }

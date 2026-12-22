@@ -108,16 +108,25 @@ export function NumberField(props: NumberFieldProps) {
   );
 }
 
-// A plain text box, e.g. the workload's name.
-export function TextField(props: InputProps & { placeholder?: string; maxLength?: number }) {
-  const { id, error, value, onChange, placeholder, maxLength } = props;
+type TextFieldProps = InputProps & {
+  placeholder?: string;
+  maxLength?: number;
+  type?: "text" | "email";
+  autoComplete?: string; // e.g. "email", "organization"
+  required?: boolean;
+};
+
+// A plain text box, e.g. the workload's name or an email address.
+export function TextField(props: TextFieldProps) {
+  const { id, error, value, onChange, placeholder, maxLength, type = "text", autoComplete = "off", required } = props;
   return (
     <div className="flex flex-col gap-1">
       <Label {...props} />
       <input
         id={id}
-        type="text"
-        autoComplete="off"
+        type={type}
+        autoComplete={autoComplete}
+        required={required}
         value={value}
         placeholder={placeholder}
         maxLength={maxLength}
