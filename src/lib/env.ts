@@ -33,3 +33,22 @@ const supabaseEnvSchema = z.object({
 export function getSupabaseEnv() {
   return supabaseEnvSchema.parse(process.env);
 }
+
+// Saving reports and leads. Limits have defaults, so they're optional.
+const shareEnvSchema = z.object({
+  IP_HASH_SALT: z.string().min(16, "IP_HASH_SALT must be at least 16 characters"),
+  RATE_LIMIT_REPORTS_PER_HOUR: z.coerce.number().int().positive().default(30),
+  RATE_LIMIT_LEADS_PER_HOUR: z.coerce.number().int().positive().default(5),
+});
+
+export function getShareEnv() {
+  return shareEnvSchema.parse(process.env);
+}
+
+// Email is optional: without these, leads are still saved and the page
+// shows the report link instead of saying "check your inbox".
+export function getEmailEnv(): { RESEND_API_KEY: string; EMAIL_FROM: string } | null {
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  return key && from ? { RESEND_API_KEY: key, EMAIL_FROM: from } : null;
+}
