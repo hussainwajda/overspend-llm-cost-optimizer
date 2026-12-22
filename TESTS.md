@@ -1,6 +1,6 @@
 # Tests
 
-All tests use [Vitest](https://vitest.dev) and run in Node. There are 47 tests in 8 files.
+All tests use [Vitest](https://vitest.dev) and run in Node. There are 73 tests in 12 files. None of them call a real API or database: the AI intake is tested with a fake model and an in-memory store, so tests are free, fast and run in CI without keys.
 
 ```bash
 npm test                        # run everything once (this is what CI runs)
@@ -16,6 +16,7 @@ npx vitest run src/lib/engine   # run one folder
 | | **prices caching on the recommended model, not on the model being replaced** | Caching saving equals the saving on the *new* model; it is less than a tenth of what caching would "save" on the old one |
 | | applies levers in a fixed order | Downgrade → routing → caching → batch |
 | | routes 30% of easy requests when no cheaper model meets the requirement | Routing saving = 30% × (current − routed model cost) |
+| | doesn't suggest routing for a small saving (under 10% of the line) | Tagging on GPT-6 Luna isn't routed to Mistral for under $3 |
 | | prefers a same-provider model when two options cost the same | Opus 5.5 → Sonnet 5.5, not the identically priced GPT-6.2 Sol |
 | | adds Meterline's 20% on top of the optimised cost | Commitment discount is on the optimised bill, not today's |
 | | finds nothing to save when the setup is already efficient | Honest zero; reason says "Nothing to change" |
@@ -41,6 +42,8 @@ npx vitest run src/lib/engine   # run one folder
 | | never includes the current model or a model at the same price | No fake $0 "savings" |
 | | returns options sorted by real cost, all cheaper than today | Ranking after caching and batch |
 | | ranks a model without caching below a pricier one that can cache a long prompt | List price alone doesn't decide |
+| | stays with the current provider when its option is within 10% of the cheapest | Tagging on GPT-6.3 Astra → GPT-6 Luna ($180), not Mistral 5 Nano ($176) |
+| | does recommend switching provider when the saving is bigger than 10% | Opus 5.5 → Mistral 5 Nano, because Haiku 5.5 costs 37% more |
 | | returns nothing for an unknown model id | Bad input can't crash the engine |
 | | picks the cheapest qualifying model for an easy task | Opus 5.5 → Mistral 5 Nano saves $137.45 |
 | | does not downgrade agentic work to a weaker model | Hard tasks are protected |
@@ -53,6 +56,30 @@ npx vitest run src/lib/engine   # run one folder
 | `src/lib/tiers/tiers.test.ts` | 7 tests | Task adjustments, requirement mapping, unknown/unsuitable models never recommended, every model has a sourced tier |
 | `src/lib/pricing/models.test.ts` | 4 tests | Unique ids, all six providers with flagship + small, sane prices, every price has a source URL and check date |
 
+## AI intake: LLM output validation and fallback
+
+| File | Test | What it proves |
+|---|---|---|
+| `src/lib/intake/parse.test.ts` | turns valid model output into workload lines, converting percents to shares | Happy path; "AI guess" fields carried through |
+| | **rejects output that isn't JSON (falls back to the form)** | Chatty or broken model output can't reach the engine |
+| | **rejects JSON in the wrong shape** | Wrong top-level structure is caught |
+| | **skips a workload with an invented model or impossible numbers, keeps the rest** | One bad line doesn't sink the others; skipped count reported |
+| | drops unknown names from inferredFields and rounds fractional counts | Tidy, predictable output |
+| `src/lib/intake/handle.test.ts` | returns reviewed-ready workloads and records the real cost | Cost recorded from real token usage ($0.00525 worked example) |
+| | rejects descriptions that are too short or too long without calling the model | No money spent on bad input |
+| | **rate-limits one visitor after the hourly limit, without affecting others** | Per-IP limit |
+| | **stops calling the model once today's spend would pass the daily cap** | Spend cap, checked before the call |
+| | **falls back to the form when the model times out, keeping the cost estimate** | Timeout fallback; budget stays conservative |
+| | falls back to the form when the model returns unusable output | Invalid output fallback |
+| | says so honestly when the description has no workload in it | No invented workloads |
+| | **fails closed when the database is down** | No limits means no AI call |
+| | uses flagship prices for a model missing from the price table | The cap stays safe if `GEMINI_MODEL` changes |
+| `src/lib/intake/gemini.test.ts` | asks for JSON output with our schema and sends the key in a header, not the URL | Request shape; key never in URLs or logs |
+| | ignores thought parts and throws when no answer text comes back | Empty answers are errors |
+| | turns an HTTP error into a GeminiError with the status | Provider errors are handled |
+| | puts the user's text in the user turn and the rules in the system instruction | Injection defence: rules and data are separated |
+| `src/lib/abuse/ip.test.ts` | 3 tests | Client IP from proxy headers; only salted hashes are stored |
+
 ## Input validation (shared by the form and the AI intake)
 
 | File | Test | What it proves |
@@ -64,6 +91,8 @@ npx vitest run src/lib/engine   # run one folder
 | | treats empty or non-numeric text as invalid | No silent zeros |
 | | turns the default form line into a valid workload line | 50% → 0.5 conversion |
 | | returns a friendly error on the field the user typed into | Errors land on "Repeated prefix", not an internal name |
+| | shows AI-read values in the form and survives a round trip back to the same line | Intake → form → engine gives back the same numbers |
+| | still loads lines saved before names and AI guesses existed | Saved forms from earlier versions keep working |
 | | rejects saved data that doesn't match the current form shape | Old or edited localStorage can't break the page |
 
 ## Checking the tests catch real bugs
