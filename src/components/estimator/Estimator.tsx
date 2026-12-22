@@ -10,7 +10,8 @@ import {
   type FormLine,
 } from "@/lib/form";
 import type { WorkloadLine } from "@/lib/workload";
-import { ResultsSummary } from "./ResultsSummary";
+import { IntakeBox } from "./IntakeBox";
+import { ResultsView } from "@/components/results/ResultsView";
 import { MAX_LINES, WorkloadForm } from "./WorkloadForm";
 
 // Bump the version if FormLine ever changes shape, so old saved data is ignored.
@@ -62,6 +63,13 @@ export default function Estimator() {
     if (report) resultsHeading.current?.focus();
   }, [report]);
 
+  // The AI helper filled in the form: show its lines for review, clear old results.
+  function fillFromIntake(filled: FormLine[]) {
+    setLines(filled.slice(0, MAX_LINES));
+    setErrors({});
+    setReport(null);
+  }
+
   function changeLine(updated: FormLine) {
     setLines((current) => current.map((line) => (line.id === updated.id ? updated : line)));
   }
@@ -99,6 +107,7 @@ export default function Estimator() {
 
   return (
     <div className="flex flex-col gap-10">
+      <IntakeBox onFilled={fillFromIntake} />
       <WorkloadForm
         lines={lines}
         errors={errors}
@@ -107,7 +116,7 @@ export default function Estimator() {
         onRemoveLine={removeLine}
         onSubmit={calculate}
       />
-      {report && <ResultsSummary ref={resultsHeading} report={report} />}
+      {report && <ResultsView headingRef={resultsHeading} report={report} />}
     </div>
   );
 }
