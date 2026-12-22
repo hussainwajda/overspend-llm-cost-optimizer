@@ -7,6 +7,8 @@ import { QUALITY_REQUIREMENTS, TASK_TYPES } from "@/lib/types";
 // LLM's JSON) and by the cost engine, so all three agree on the shape.
 export const workloadLineSchema = z.object({
   id: z.string().min(1),
+  // Optional short name, e.g. "Support bot". Shown on the results page.
+  label: z.string().trim().max(60).optional(),
   modelId: z.string().refine((id) => getModel(id) !== undefined, {
     message: "Unknown model",
   }),
