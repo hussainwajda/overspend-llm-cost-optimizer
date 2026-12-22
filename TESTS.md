@@ -1,6 +1,6 @@
 # Tests
 
-All tests use [Vitest](https://vitest.dev) and run in Node. There are 73 tests in 12 files. None of them call a real API or database: the AI intake is tested with a fake model and an in-memory store, so tests are free, fast and run in CI without keys.
+All tests use [Vitest](https://vitest.dev) and run in Node. There are 98 tests in 17 files. None of them call a real API, database or email service: the AI intake, reports and leads are tested with fakes and in-memory stores, so tests are free, fast and run in CI without keys.
 
 ```bash
 npm test                        # run everything once (this is what CI runs)
@@ -79,6 +79,27 @@ npx vitest run src/lib/engine   # run one folder
 | | turns an HTTP error into a GeminiError with the status | Provider errors are handled |
 | | puts the user's text in the user turn and the rules in the system instruction | Injection defence: rules and data are separated |
 | `src/lib/abuse/ip.test.ts` | 3 tests | Client IP from proxy headers; only salted hashes are stored |
+
+## Saved reports, leads and email
+
+| File | Test | What it proves |
+|---|---|---|
+| `src/lib/reports/handle.test.ts` | saves validated lines and returns the slug | Happy path for share links |
+| | rejects lines the form would reject (unknown model, 11 lines, missing body) | The server re-checks everything the browser sends |
+| | **rate-limits report creation per IP** | Per-IP limit on saving reports |
+| | tries a new slug if the first one is already taken | A duplicate slug can't break saving |
+| | stores the lead, emails the report link and marks it sent | Lead capture happy path; idempotency key per lead |
+| | **never puts the company name in the email** | Nothing the visitor typed is sent from our domain |
+| | **silently ignores a bot that fills in the hidden honeypot field** | Bot protection: nothing stored, nothing sent |
+| | **rate-limits signups per IP** | Per-IP limit on the lead form |
+| | refuses a lead for a report that doesn't exist | No orphan leads |
+| | **keeps the lead when the email fails, and says the email wasn't sent** | Email outage doesn't lose leads |
+| | only records a call request on report emails, not price alerts | The Meterline call opt-in only counts where it was offered |
+| | rejects a bad email address or an invalid slug | Input validation |
+| `src/lib/reports/slug.test.ts` | 3 tests | 12-character URL-safe ids, no repeats in 10,000, bad slugs rejected |
+| `src/lib/leads/schema.test.ts` | 3 tests | Only email required; empty boxes are "not given"; only the form's roles and spend bands |
+| `src/lib/email/email.test.ts` | 4 tests | Subject shows the annual saving; honest subject for low savings; call note only when asked; Resend request has a Bearer key and idempotency key and errors throw |
+| `src/lib/abuse/body.test.ts` | 3 tests | Oversized request bodies are refused unread, even with a lying content-length |
 
 ## Input validation (shared by the form and the AI intake)
 

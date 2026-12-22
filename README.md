@@ -36,4 +36,4 @@ npm run dev                  # http://localhost:3000
 | [MODEL_TIERS.md](MODEL_TIERS.md) | Quality tiers per task type, with sources and judgment calls |
 | [PROMPTS.md](PROMPTS.md) | The AI intake prompt, why each rule exists, and its test log |
 | [TESTS.md](TESTS.md) | Every automated test and how to run it |
-| [supabase/schema.sql](supabase/schema.sql) | Database tables; run once in the Supabase SQL editor |
+| [supabase/schema.sql](supabase/schema.sql) | Database tables (intake requests, reports, leads); run in the Supabase SQL editor |
