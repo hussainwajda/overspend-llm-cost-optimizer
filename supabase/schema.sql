@@ -18,6 +18,46 @@ create index if not exists intake_requests_time_idx    on public.intake_requests
 -- write this table at all. Only our server, using the service-role key, can.
 alter table public.intake_requests enable row level security;
 
+-- Checks the hourly limit and the daily spend cap, then records the request,
+-- in one step. The lock makes simultaneous calls take turns, so two requests
+-- can never both read "still under the cap" and both go ahead.
+-- Returns the new row id, -1 if this IP hit its hourly limit,
+-- or -2 if this call could take today's spend (UTC day) past the cap.
+create or replace function public.reserve_intake_request(
+  p_ip_hash       text,
+  p_cost_usd      numeric,
+  p_hourly_limit  int,
+  p_daily_cap_usd numeric
+) returns bigint
+language plpgsql
+set search_path = public
+as $$
+declare
+  new_id bigint;
+begin
+  perform pg_advisory_xact_lock(hashtext('intake_requests')); -- released when the call ends
+
+  if (select count(*) from intake_requests
+      where ip_hash = p_ip_hash and created_at >= now() - interval '1 hour') >= p_hourly_limit then
+    return -1;
+  end if;
+
+  if (select coalesce(sum(cost_usd), 0) from intake_requests
+      where created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc')
+     + p_cost_usd > p_daily_cap_usd then
+    return -2;
+  end if;
+
+  insert into intake_requests (ip_hash, cost_usd) values (p_ip_hash, p_cost_usd)
+  returning id into new_id;
+  return new_id;
+end;
+$$;
+
+-- Only our server may call it.
+revoke execute on function public.reserve_intake_request(text, numeric, int, numeric) from public, anon, authenticated;
+grant  execute on function public.reserve_intake_request(text, numeric, int, numeric) to service_role;
+
 -- ---------------------------------------------------------------------------
 -- Day 4: saved reports and leads
 -- ---------------------------------------------------------------------------
@@ -51,7 +91,15 @@ create table if not exists public.leads (
 );
 
 create index if not exists leads_ip_time_idx on public.leads (ip_hash, created_at desc);
+create index if not exists leads_email_time_idx on public.leads (email, created_at desc);
 create index if not exists leads_report_idx  on public.leads (report_id);
 
 alter table public.reports enable row level security;
 alter table public.leads   enable row level security;
+
+-- Who may touch the tables. Newer Supabase projects don't grant table
+-- permissions automatically, so we grant exactly what the server needs, and
+-- only to service_role (the key our server uses). anon and authenticated,
+-- the keys a browser could hold, get nothing: no grants and no RLS policies.
+grant select, insert, update on public.intake_requests, public.reports, public.leads to service_role;
+revoke all on public.intake_requests, public.reports, public.leads from anon, authenticated;

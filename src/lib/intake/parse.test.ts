@@ -7,7 +7,8 @@ const makeId = () => `line-${++counter}`;
 const goodWorkload = {
   label: "Support bot",
   modelId: "gpt-6.3-astra",
-  requestsPerMonth: 40000,
+  requestCount: 40000,
+  requestPeriod: "month",
   avgInputTokens: 3000,
   avgOutputTokens: 400,
   taskType: "chat",
@@ -56,7 +57,7 @@ describe("parseIntakeResponse", () => {
   it("drops unknown names from inferredFields and rounds fractional counts", () => {
     const sloppy = {
       ...goodWorkload,
-      requestsPerMonth: 1234.6,
+      requestCount: 1234.6,
       inferredFields: ["quality", "quality", "systemPrompt"],
     };
     const outcome = parseIntakeResponse(JSON.stringify({ workloads: [sloppy] }), makeId);
@@ -64,5 +65,25 @@ describe("parseIntakeResponse", () => {
     if (!outcome.ok) return;
     expect(outcome.workloads[0].line.requestsPerMonth).toBe(1235);
     expect(outcome.workloads[0].inferred).toEqual(["quality"]);
+  });
+
+  it("converts per-day, per-week and per-hour counts to per month in code, not in the model", () => {
+    const at = (requestCount: number, requestPeriod: string) => ({ ...goodWorkload, requestCount, requestPeriod });
+    const outcome = parseIntakeResponse(
+      JSON.stringify({ workloads: [at(2000, "day"), at(200000, "day"), at(1000, "week"), at(10, "hour")] }),
+      makeId,
+    );
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    // "2,000 transcripts every night" is 60,000 a month; "200k tickets nightly" is 6,000,000.
+    expect(outcome.workloads.map((w) => w.line.requestsPerMonth)).toEqual([60000, 6000000, 4300, 7200]);
+  });
+
+  it("drops a workload with a period we don't know", () => {
+    const outcome = parseIntakeResponse(
+      JSON.stringify({ workloads: [{ ...goodWorkload, requestPeriod: "fortnight" }] }),
+      makeId,
+    );
+    expect(outcome).toEqual({ ok: true, workloads: [], skipped: 1 });
   });
 });

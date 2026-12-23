@@ -20,7 +20,8 @@ const validOutput = JSON.stringify({
     {
       label: "Support bot",
       modelId: "gpt-6.3-astra",
-      requestsPerMonth: 40000,
+      requestCount: 40000,
+      requestPeriod: "month",
       avgInputTokens: 1500,
       avgOutputTokens: 300,
       taskType: "chat",
@@ -32,19 +33,20 @@ const validOutput = JSON.stringify({
   ],
 });
 
-// In-memory stand-in for the Supabase table.
+// In-memory stand-in for the Supabase table and its reserve function.
+// Like the real function, reserve checks and inserts without any await in
+// between, so it can't be raced.
 function fakeStore() {
-  const rows: { id: number; ipHash: string; cost: number; at: Date }[] = [];
+  const rows: { id: number; ipHash: string; cost: number }[] = [];
   const store: IntakeStore = {
-    async countRequestsSince(ipHash, since) {
-      return rows.filter((r) => r.ipHash === ipHash && r.at >= since).length;
-    },
-    async spendSince(since) {
-      return rows.filter((r) => r.at >= since).reduce((sum, r) => sum + r.cost, 0);
-    },
-    async recordRequest(ipHash, cost) {
-      rows.push({ id: rows.length + 1, ipHash, cost, at: new Date() });
-      return rows.length;
+    async reserve(ipHash, cost, limits) {
+      if (rows.filter((r) => r.ipHash === ipHash).length >= limits.perHour) {
+        return { ok: false, reason: "rate_limited" };
+      }
+      const spent = rows.reduce((sum, r) => sum + r.cost, 0);
+      if (spent + cost > limits.dailyCapUsd) return { ok: false, reason: "cap_reached" };
+      rows.push({ id: rows.length + 1, ipHash, cost });
+      return { ok: true, id: rows.length };
     },
     async updateCost(id, cost) {
       rows[id - 1].cost = cost;
@@ -60,7 +62,6 @@ function deps(overrides: Partial<IntakeDeps> = {}): IntakeDeps {
     store: fakeStore().store,
     callModel: async () => modelResult,
     buildUserMessage: (text) => text,
-    now: () => new Date(),
     makeId: () => "line-1",
     log: () => {},
     ...overrides,
@@ -94,11 +95,32 @@ describe("handleIntake", () => {
 
   it("stops calling the model once today's spend would pass the daily cap", async () => {
     const { store, rows } = fakeStore();
-    rows.push({ id: 1, ipHash: "someone-else", cost: 1.999, at: new Date() });
+    rows.push({ id: 1, ipHash: "someone-else", cost: 1.999 });
     let called = false;
     const d = deps({ store, callModel: async () => { called = true; throw new Error("should not run"); } });
     expect(await handleIntake(DESCRIPTION, "ip-a", d)).toEqual({ ok: false, reason: "cap_reached" });
     expect(called).toBe(false);
+  });
+
+  it("lets a burst of parallel requests through only up to the cap", async () => {
+    // Each call reserves its worst-case estimate. With a cap of 3 estimates,
+    // 20 requests fired at once from different IPs must produce exactly 3 model calls.
+    const estimate = estimateCostUsd("gemini-3.8-flash", DESCRIPTION);
+    const { store } = fakeStore();
+    let calls = 0;
+    const d = deps({
+      env: { ...env, LLM_DAILY_CAP_USD: estimate * 3.5 },
+      store,
+      callModel: async () => {
+        calls++;
+        return { text: validOutput, usage: { inputTokens: 3000, outputTokens: 800 } };
+      },
+    });
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => handleIntake(DESCRIPTION, `ip-${i}`, d)),
+    );
+    expect(calls).toBe(3);
+    expect(results.filter((r) => !r.ok && r.reason === "cap_reached")).toHaveLength(17);
   });
 
   it("falls back to the form when the model times out, keeping the cost estimate", async () => {
@@ -126,9 +148,7 @@ describe("handleIntake", () => {
   it("fails closed when the database is down (no limits = no AI call)", async () => {
     let called = false;
     const brokenStore: IntakeStore = {
-      countRequestsSince: async () => { throw new Error("connection refused"); },
-      spendSince: async () => 0,
-      recordRequest: async () => 1,
+      reserve: async () => { throw new Error("connection refused"); },
       updateCost: async () => {},
     };
     const d = deps({ store: brokenStore, callModel: async () => { called = true; throw new Error("no"); } });

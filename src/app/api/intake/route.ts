@@ -64,7 +64,6 @@ export async function POST(request: Request) {
         schema: RESPONSE_SCHEMA,
       }),
     buildUserMessage,
-    now: () => new Date(),
     makeId: () => `line-${crypto.randomUUID()}`,
   });
 

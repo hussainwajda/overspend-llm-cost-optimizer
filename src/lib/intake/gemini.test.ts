@@ -29,7 +29,8 @@ describe("callGemini", () => {
     expect(calls[0].url).not.toContain("secret-key");
     expect((calls[0].init.headers as Record<string, string>)["x-goog-api-key"]).toBe("secret-key");
     const body = JSON.parse(calls[0].init.body as string);
-    expect(body.generationConfig.responseFormat.text.mimeType).toBe("application/json");
+    expect(body.generationConfig.responseMimeType).toBe("application/json");
+    expect(body.generationConfig.responseJsonSchema).toEqual(options.schema);
     expect(result.text).toBe('{"workloads":[]}');
     expect(result.usage).toEqual({ inputTokens: 100, outputTokens: 50 }); // thinking tokens billed as output
   });

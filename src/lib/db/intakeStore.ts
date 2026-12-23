@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dbError } from "./errors";
 import type { IntakeStore } from "@/lib/intake/handle";
 
 // The intake_requests table (see supabase/schema.sql) has one row per AI call:
@@ -6,40 +7,27 @@ import type { IntakeStore } from "@/lib/intake/handle";
 // the per-IP hourly limit and the daily spend cap.
 export function createIntakeStore(db: SupabaseClient): IntakeStore {
   return {
-    async countRequestsSince(ipHash, since) {
-      const { count, error } = await db
-        .from("intake_requests")
-        .select("id", { count: "exact", head: true })
-        .eq("ip_hash", ipHash)
-        .gte("created_at", since.toISOString());
-      if (error) throw error;
-      return count ?? 0;
-    },
+    async reserve(ipHash, costUsd, limits) {
+      // One call to a database function that checks both limits and inserts
+      // the row under a lock. See reserve_intake_request in schema.sql.
+      const { data, error } = await db.rpc("reserve_intake_request", {
+        p_ip_hash: ipHash,
+        p_cost_usd: costUsd,
+        p_hourly_limit: limits.perHour,
+        p_daily_cap_usd: limits.dailyCapUsd,
+      });
+      if (error) throw dbError(error);
 
-    async spendSince(since) {
-      // Summed here rather than in SQL: the daily cap keeps this to a few
-      // hundred rows at most.
-      const { data, error } = await db
-        .from("intake_requests")
-        .select("cost_usd")
-        .gte("created_at", since.toISOString());
-      if (error) throw error;
-      return (data ?? []).reduce((sum, row) => sum + Number(row.cost_usd), 0);
-    },
-
-    async recordRequest(ipHash, costUsd) {
-      const { data, error } = await db
-        .from("intake_requests")
-        .insert({ ip_hash: ipHash, cost_usd: costUsd })
-        .select("id")
-        .single();
-      if (error) throw error;
-      return data.id as number;
+      const id = Number(data);
+      if (id === -1) return { ok: false, reason: "rate_limited" };
+      if (id === -2) return { ok: false, reason: "cap_reached" };
+      if (!Number.isInteger(id) || id <= 0) throw new Error(`unexpected reserve result: ${String(data)}`);
+      return { ok: true, id };
     },
 
     async updateCost(id, costUsd) {
       const { error } = await db.from("intake_requests").update({ cost_usd: costUsd }).eq("id", id);
-      if (error) throw error;
+      if (error) throw dbError(error);
     },
   };
 }

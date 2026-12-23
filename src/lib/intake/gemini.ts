@@ -13,7 +13,7 @@ export type GeminiResult = {
   usage: GeminiUsage;
 };
 
-export type GeminiErrorKind = "timeout" | "http" | "empty" | "network";
+type GeminiErrorKind = "timeout" | "http" | "empty" | "network";
 
 export class GeminiError extends Error {
   constructor(
@@ -42,10 +42,10 @@ export function buildRequestBody(options: CallOptions) {
     systemInstruction: { parts: [{ text: options.systemPrompt }] },
     contents: [{ role: "user", parts: [{ text: options.userMessage }] }],
     generationConfig: {
-      // Structured output: the reply must be JSON matching our schema.
-      responseFormat: {
-        text: { mimeType: "application/json", schema: options.schema },
-      },
+      // Structured output: the reply must be JSON matching our schema
+      // (a standard JSON Schema, so it goes in responseJsonSchema).
+      responseMimeType: "application/json",
+      responseJsonSchema: options.schema,
       // Extraction doesn't need deep reasoning; "LOW" keeps it fast and cheap.
       thinkingConfig: { thinkingLevel: "LOW" },
       maxOutputTokens: options.maxOutputTokens ?? 4096,
