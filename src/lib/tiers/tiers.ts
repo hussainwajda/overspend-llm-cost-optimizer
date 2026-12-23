@@ -17,7 +17,7 @@ import { TIERS } from "@/lib/types";
 //        frontier, because mistakes compound over many steps
 //      chat and RAG: no change
 
-export type TierEvidence = {
+type TierEvidence = {
   baseTier: Exclude<Tier, "unsuitable">;
   evidence: string; // one line a reviewer can check
   sourceUrl: string;

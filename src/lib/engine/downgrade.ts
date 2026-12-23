@@ -85,7 +85,7 @@ export function recommendDowngrade(line: WorkloadLine): ModelOption | null {
 
 // Short, honest notes about what switching from the current model to `model`
 // would lose or involve. Only things that actually change are listed.
-export function tradeOffs(line: WorkloadLine, model: ModelPrice): string[] {
+function tradeOffs(line: WorkloadLine, model: ModelPrice): string[] {
   const current = getModel(line.modelId);
   if (!current || model.id === current.id) return [];
 

@@ -119,7 +119,7 @@ const FIELD_FOR: Record<string, keyof FormLine> = {
   batchableShare: "batchablePercent",
 };
 
-export type ParseResult =
+type ParseResult =
   | { ok: true; line: WorkloadLine }
   | { ok: false; errors: FieldErrors };
 

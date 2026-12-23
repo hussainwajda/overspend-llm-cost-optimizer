@@ -1,7 +1,7 @@
 import type { Report } from "@/lib/engine/optimize";
 import { formatUSD } from "@/lib/format";
 
-export type EmailContent = { subject: string; html: string; text: string };
+type EmailContent = { subject: string; html: string; text: string };
 
 // Emails contain only numbers we calculated and a link we built. Nothing the
 // visitor typed (company name, workload names) goes into them, so there is no

@@ -5,7 +5,7 @@ import { formLineFromIntake, type FormLine } from "@/lib/form";
 import type { IntakeResult } from "@/lib/intake/handle";
 import { INTAKE_FAILURE_MESSAGES } from "@/lib/intake/messages";
 
-export const MAX_DESCRIPTION_CHARS = 2000;
+const MAX_DESCRIPTION_CHARS = 2000;
 const STORAGE_KEY = "overspend:description:v1";
 
 const EXAMPLE =

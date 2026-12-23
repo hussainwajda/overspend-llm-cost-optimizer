@@ -43,14 +43,14 @@ export const LEVER_LABELS: Record<Lever, string> = {
 };
 
 // A plan describes how a line would run after some levers are switched on.
-export type Plan = {
+type Plan = {
   primary: ModelPrice; // model that handles most (or all) requests
   routedTo: ModelPrice | null; // cheaper model for the easy share, if any
   useCache: boolean;
   useBatch: boolean;
 };
 
-export function planCost(line: WorkloadLine, plan: Plan): number {
+function planCost(line: WorkloadLine, plan: Plan): number {
   const routedRequests = plan.routedTo ? line.requestsPerMonth * ROUTING_SHARE : 0;
   const primaryRequests = line.requestsPerMonth - routedRequests;
   const options = { useCache: plan.useCache, useBatch: plan.useBatch };
@@ -71,7 +71,7 @@ function routingRequirement(quality: QualityRequirement): QualityRequirement {
 // Judged on the final cost (with caching and batch), so routing to a model
 // without prompt caching is rejected when it would cost more overall, and it
 // must cut the line's cost by at least ROUTING_MIN_SAVING (10%).
-export function findRoutingTarget(line: WorkloadLine, primary: ModelPrice): ModelPrice | null {
+function findRoutingTarget(line: WorkloadLine, primary: ModelPrice): ModelPrice | null {
   const requirement = routingRequirement(line.quality);
   const primaryListCost = monthlyListCost(line, primary);
   const costWithoutRouting = planCost(line, {

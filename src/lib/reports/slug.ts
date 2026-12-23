@@ -4,7 +4,7 @@
 // browsers have, so this file works on either side.
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-export const SLUG_LENGTH = 12;
+const SLUG_LENGTH = 12;
 export const SLUG_PATTERN = /^[A-Za-z0-9_-]{12}$/;
 
 export function newSlug(): string {

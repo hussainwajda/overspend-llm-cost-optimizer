@@ -4,7 +4,7 @@ import { CACHE_HIT_RATE, MIN_CACHEABLE_PREFIX_TOKENS } from "./assumptions";
 
 const ONE_MILLION = 1_000_000;
 
-export type CostOptions = {
+type CostOptions = {
   useCache: boolean;
   useBatch: boolean;
 };
