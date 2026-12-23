@@ -1,6 +1,6 @@
 # Tests
 
-All tests use [Vitest](https://vitest.dev) and run in Node. There are 98 tests in 17 files. None of them call a real API, database or email service: the AI intake, reports and leads are tested with fakes and in-memory stores, so tests are free, fast and run in CI without keys.
+All tests use [Vitest](https://vitest.dev) and run in Node. There are 104 tests in 18 files. None of them call a real API, database or email service: the AI intake, reports and leads are tested with fakes and in-memory stores, so tests are free, fast and run in CI without keys.
 
 ```bash
 npm test                        # run everything once (this is what CI runs)
@@ -65,10 +65,13 @@ npx vitest run src/lib/engine   # run one folder
 | | **rejects JSON in the wrong shape** | Wrong top-level structure is caught |
 | | **skips a workload with an invented model or impossible numbers, keeps the rest** | One bad line doesn't sink the others; skipped count reported |
 | | drops unknown names from inferredFields and rounds fractional counts | Tidy, predictable output |
+| | **converts per-day, per-week and per-hour counts to per month in code, not in the model** | "2,000 transcripts every night" = 60,000/month. The live model once returned 2,000 here, so v2 of the prompt only copies the count and period |
+| | drops a workload with a period we don't know | Only hour, day, week and month are accepted |
 | `src/lib/intake/handle.test.ts` | returns reviewed-ready workloads and records the real cost | Cost recorded from real token usage ($0.00525 worked example) |
 | | rejects descriptions that are too short or too long without calling the model | No money spent on bad input |
 | | **rate-limits one visitor after the hourly limit, without affecting others** | Per-IP limit |
 | | **stops calling the model once today's spend would pass the daily cap** | Spend cap, checked before the call |
+| | **lets a burst of parallel requests through only up to the cap** | 20 simultaneous requests, room for 3: exactly 3 model calls. The handler reserves in one step and never checks-then-inserts itself |
 | | **falls back to the form when the model times out, keeping the cost estimate** | Timeout fallback; budget stays conservative |
 | | falls back to the form when the model returns unusable output | Invalid output fallback |
 | | says so honestly when the description has no workload in it | No invented workloads |
@@ -95,11 +98,13 @@ npx vitest run src/lib/engine   # run one folder
 | | refuses a lead for a report that doesn't exist | No orphan leads |
 | | **keeps the lead when the email fails, and says the email wasn't sent** | Email outage doesn't lose leads |
 | | only records a call request on report emails, not price alerts | The Meterline call opt-in only counts where it was offered |
+| | **sends one address at most 3 emails a day, however many IPs ask** | The lead form can't be used to flood a stranger's inbox |
 | | rejects a bad email address or an invalid slug | Input validation |
 | `src/lib/reports/slug.test.ts` | 3 tests | 12-character URL-safe ids, no repeats in 10,000, bad slugs rejected |
 | `src/lib/leads/schema.test.ts` | 3 tests | Only email required; empty boxes are "not given"; only the form's roles and spend bands |
 | `src/lib/email/email.test.ts` | 4 tests | Subject shows the annual saving; honest subject for low savings; call note only when asked; Resend request has a Bearer key and idempotency key and errors throw |
-| `src/lib/abuse/body.test.ts` | 3 tests | Oversized request bodies are refused unread, even with a lying content-length |
+| `src/lib/abuse/body.test.ts` | 4 tests | Oversized request bodies are refused unread, even with a lying content-length; bodies not sent as JSON (how another site's form would post) are refused |
+| `src/lib/db/errors.test.ts` | 1 test | Supabase errors keep their code and message in logs instead of printing `[object Object]` |
 
 ## Input validation (shared by the form and the AI intake)
 
@@ -122,3 +127,16 @@ Two deliberate bugs were introduced and the suite caught both:
 
 1. Measuring every lever from today's cost (classic double counting) → 3 tests fail.
 2. Ignoring the batch + cache stacking rule → the Gemini batch test fails.
+
+## Checks outside the unit tests (Day 5 security pass)
+
+These need a running build or a real Postgres, so they aren't in CI. They're described in ARCHITECTURE.md ("How it was tested").
+
+| Check | Result |
+|---|---|
+| Spend cap against a real Postgres: 400 simultaneous reservations, $2 cap | Old two-step code let all 400 through ($6.96); `reserve_intake_request()` let 114 through ($1.98) |
+| The same through the app's own code path (handler → Supabase client → SQL function), 150 parallel requests | Exactly the calls the cap allowed reached the model; the rest got `cap_reached` |
+| `supabase/schema.sql` run twice on a fresh Postgres | No errors; public roles can't call the cap function |
+| 28 attack checks against the production build | All handled (headers, content type, CORS, sizes, bad values, injection, HTML in labels, personal data on the public page, error leakage, rate limits) |
+| Secret scan of the build output with marker values for every key | No secret value in any client or server build file |
+
