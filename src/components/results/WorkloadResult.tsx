@@ -54,8 +54,10 @@ export function WorkloadResult({ result, index }: { result: LineResult; index: n
         <p className="text-sm text-neutral-700 dark:text-neutral-300">{result.reason}</p>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm">
+      {/* On phones the trade-offs sit under each model name instead of in a
+          fourth column, so nothing is pushed off-screen. */}
+      <div>
+        <table className="w-full text-left text-sm">
           <caption className="mb-2 text-left text-sm font-medium text-neutral-700 dark:text-neutral-300">
             Top options for this workload, cheapest first (with caching and batch applied)
           </caption>
@@ -64,12 +66,13 @@ export function WorkloadResult({ result, index }: { result: LineResult; index: n
               <th scope="col" className="py-2 pr-4 font-medium">Model</th>
               <th scope="col" className="py-2 pr-4 font-medium">Quality for {TASK_LABELS[line.taskType].toLowerCase()}</th>
               <th scope="col" className="py-2 pr-4 text-right font-medium">Monthly cost</th>
-              <th scope="col" className="py-2 font-medium">Trade-offs</th>
+              <th scope="col" className="hidden py-2 font-medium sm:table-cell">Trade-offs</th>
             </tr>
           </thead>
           <tbody>
             {result.options.map((option) => {
               const isRecommended = option.model.id === recommendedModel.id;
+              const tradeOffs = option.tradeOffs.length > 0 ? option.tradeOffs.join(" · ") : "None";
               return (
                 <tr key={option.model.id} className="border-b border-neutral-100 align-top last:border-0 dark:border-neutral-900">
                   <th scope="row" className="py-2.5 pr-4 font-medium">
@@ -84,12 +87,13 @@ export function WorkloadResult({ result, index }: { result: LineResult; index: n
                         Current
                       </span>
                     )}
+                    <span className="mt-1 block text-xs font-normal text-neutral-600 sm:hidden dark:text-neutral-400">
+                      Trade-offs: {tradeOffs}
+                    </span>
                   </th>
                   <td className="py-2.5 pr-4">{TIER_LABELS[option.tier]}</td>
                   <td className="py-2.5 pr-4 text-right tabular-nums">{formatUSD(option.optimisedCost)}</td>
-                  <td className="py-2.5 text-neutral-700 dark:text-neutral-300">
-                    {option.tradeOffs.length > 0 ? option.tradeOffs.join(" · ") : "None"}
-                  </td>
+                  <td className="hidden py-2.5 text-neutral-700 sm:table-cell dark:text-neutral-300">{tradeOffs}</td>
                 </tr>
               );
             })}
