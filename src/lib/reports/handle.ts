@@ -21,11 +21,17 @@ export type NewLead = Omit<LeadInput, "slug" | "website"> & { reportId: number; 
 
 export type LeadStore = {
   countLeadsSince(ipHash: string, since: Date): Promise<number>;
+  countEmailsSince(email: string, since: Date): Promise<number>; // emails we sent to this address
   createLead(lead: NewLead): Promise<number>; // returns the lead id
   markEmailSent(id: number): Promise<void>;
 };
 
 const ONE_HOUR = 60 * 60 * 1000;
+const ONE_DAY = 24 * ONE_HOUR;
+
+// However many IPs someone uses, one address gets at most this many emails
+// from us a day, so the form can't be used to flood a stranger's inbox.
+export const MAX_EMAILS_PER_ADDRESS_PER_DAY = 3;
 
 // ---------------------------------------------------------------------------
 // Save a report (POST /api/reports)
@@ -107,11 +113,14 @@ export async function submitLead(body: unknown, ipHash: string, deps: LeadDeps):
 
   let leadId: number;
   let lines: WorkloadLine[];
+  let addressAtLimit: boolean;
   try {
-    const since = new Date(deps.now().getTime() - ONE_HOUR);
-    if ((await deps.leads.countLeadsSince(ipHash, since)) >= deps.limitPerHour) {
+    const now = deps.now().getTime();
+    if ((await deps.leads.countLeadsSince(ipHash, new Date(now - ONE_HOUR))) >= deps.limitPerHour) {
       return { ok: false, reason: "rate_limited" };
     }
+    addressAtLimit =
+      (await deps.leads.countEmailsSince(lead.email, new Date(now - ONE_DAY))) >= MAX_EMAILS_PER_ADDRESS_PER_DAY;
 
     const saved = await deps.reports.getReport(lead.slug);
     const savedLines = saved ? workloadSchema.safeParse(saved.lines) : null;
@@ -139,6 +148,10 @@ export async function submitLead(body: unknown, ipHash: string, deps: LeadDeps):
   if (!deps.sendEmail) {
     log("leads: email not configured, skipped");
     return { ok: true, emailSent: false };
+  }
+  if (addressAtLimit) {
+    log("leads: address already had its emails for today, skipped");
+    return { ok: true, emailSent: false }; // the page still shows the link
   }
 
   const url = deps.reportUrl(lead.slug);

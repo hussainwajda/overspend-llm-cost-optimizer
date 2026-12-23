@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EmailMessage } from "@/lib/email/resend";
 import { makeLine } from "@/lib/test-helpers";
 import type { WorkloadLine } from "@/lib/workload";
-import { saveReport, submitLead, type LeadDeps, type LeadStore, type NewLead, type ReportStore, type SaveDeps } from "./handle";
+import { MAX_EMAILS_PER_ADDRESS_PER_DAY, saveReport, submitLead, type LeadDeps, type LeadStore, type NewLead, type ReportStore, type SaveDeps } from "./handle";
 
 const SLUG = "Abc123_xyz-9";
 const lines: WorkloadLine[] = [makeLine({ modelId: "gpt-6.3-astra", requestsPerMonth: 40_000, avgInputTokens: 3_000, avgOutputTokens: 400, quality: "good-enough", cachedPrefixShare: 0.7 })];
@@ -31,6 +31,9 @@ function fakeLeads() {
   const store: LeadStore = {
     async countLeadsSince(ipHash, since) {
       return rows.filter((r) => r.ipHash === ipHash && r.at >= since).length;
+    },
+    async countEmailsSince(email, since) {
+      return rows.filter((r) => r.email === email && r.emailSent && r.at >= since).length;
     },
     async createLead(lead) {
       rows.push({ ...lead, id: rows.length + 1, at: new Date(), emailSent: false });
@@ -136,6 +139,16 @@ describe("submitLead", () => {
     expect((await submitLead(validLead, "ip-a", deps)).ok).toBe(true);
     expect((await submitLead(validLead, "ip-a", deps)).ok).toBe(true);
     expect(await submitLead(validLead, "ip-a", deps)).toEqual({ ok: false, reason: "rate_limited" });
+  });
+
+  it("sends one address at most 3 emails a day, however many IPs ask", async () => {
+    const reports = await reportsWithOne();
+    const { deps, leadRows, sent } = leadDeps(reports.store);
+    const results = [];
+    for (let i = 0; i < 5; i++) results.push(await submitLead(validLead, `ip-${i}`, deps));
+    expect(sent).toHaveLength(MAX_EMAILS_PER_ADDRESS_PER_DAY);
+    expect(results.slice(3)).toEqual([{ ok: true, emailSent: false }, { ok: true, emailSent: false }]);
+    expect(leadRows).toHaveLength(5); // still saved, and the page shows the link instead
   });
 
   it("refuses a lead for a report that doesn't exist", async () => {
