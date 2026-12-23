@@ -1,11 +1,6 @@
 import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
-
-// Fonts come from the "geist" npm package, so they are bundled with the app
-// and nothing is downloaded from Google at build time.
 
 const description =
   "See what your LLM API workload costs today, which cheaper models would do the job, and how much you could save.";
@@ -27,7 +22,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
