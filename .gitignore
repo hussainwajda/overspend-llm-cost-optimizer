@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# screen recordings (the compressed demo.mp4 is the one to keep)
+*.mov

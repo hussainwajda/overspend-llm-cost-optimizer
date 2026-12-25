@@ -6,7 +6,7 @@ Overspend is a free tool for the engineer or founder who owns their team's LLM b
 
 > Built for the Credex Web Development Intern assignment (Round 1). Meterline is the fictional company from the brief.
 
-**Live:** https://overspend-llm-cost-optimizer.vercel.app · **Demo video:** _add the link_
+**Live:** https://overspend-llm-cost-optimizer.vercel.app · **Demo video:** [watch the 3-minute walkthrough](demo.mp4)
 
 **Lighthouse (mobile, live URL, 25 Dec 2026):** Performance 100 · Accessibility 100 · Best Practices 100 ([PageSpeed Insights report](https://pagespeed.web.dev/analysis/https-overspend-llm-cost-optimizer-vercel-app/ymuzoeazjxap2ecz8r8a2x?form_factor=mobile))
 
